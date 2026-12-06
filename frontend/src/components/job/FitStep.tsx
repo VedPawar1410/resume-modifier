@@ -12,10 +12,11 @@ interface Props {
   onCheck: () => void;
   onGenerate: () => void;
   onOpenResume: () => void;
+  styleToggle?: React.ReactNode; // résumé style picker, shown before a résumé exists
 }
 
 // The fit check, answer first: the verdict hero, then every requirement it found as a table.
-export function FitStep({ fit, hasResume, generating, checking, onCheck, onGenerate, onOpenResume }: Props) {
+export function FitStep({ fit, hasResume, generating, checking, onCheck, onGenerate, onOpenResume, styleToggle }: Props) {
   if (!fit) {
     return (
       <div className="step-center">
@@ -48,6 +49,7 @@ export function FitStep({ fit, hasResume, generating, checking, onCheck, onGener
       <div className="fit-step__hero">
       <FitCard fit={fit} />
 
+      {!hasResume && styleToggle}
       <div className="next-action">
         {hasResume ? (
           <button className="btn btn--ink btn--lg" onClick={onOpenResume}>Open the résumé</button>

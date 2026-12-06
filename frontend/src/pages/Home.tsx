@@ -8,7 +8,8 @@ import { splitLabel } from "../utils/jobs";
 import type { GenerationApi } from "../hooks/useGeneration";
 import { errorMessage } from "../hooks/useGeneration";
 import { jobPath, navigate } from "../hooks/useRoute";
-import type { Job, KBStatus } from "../types";
+import { RoleModeToggle } from "../components/RoleModeToggle";
+import type { Job, KBStatus, RoleMode } from "../types";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const HINT_KEY = "sourced-hint-seen";
@@ -33,6 +34,7 @@ interface Props {
 export function Home({ kb, onRefreshKb, jobs, onJobsChanged, generation }: Props) {
   const [jd, setJd] = useState("");
   const [checking, setChecking] = useState(false);
+  const [roleMode, setRoleMode] = useState<RoleMode>("default");
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState(() => !hintSeen());
   const dismissHint = () => {
@@ -72,7 +74,7 @@ export function Home({ kb, onRefreshKb, jobs, onJobsChanged, generation }: Props
   const generate = () => {
     setError(null);
     generation.clearError();
-    void generation.start(jd, null, null);
+    void generation.start(jd, null, null, roleMode);
   };
 
   const counts = kb?.found ? Object.entries(kb.entries_by_section).filter(([, n]) => n > 0) : [];
@@ -150,6 +152,7 @@ export function Home({ kb, onRefreshKb, jobs, onJobsChanged, generation }: Props
             />
             <div className="composer__foot">
               <span className="mono muted small">{words} words</span>
+              <RoleModeToggle value={roleMode} onChange={setRoleMode} disabled={busy} />
               <div className="composer__actions">
                 <button className="btn btn--ghost btn--lg" onClick={checkFit} disabled={!ready}>
                   {checking ? <span className="spinner-dot" /> : <CheckIcon size={15} />}

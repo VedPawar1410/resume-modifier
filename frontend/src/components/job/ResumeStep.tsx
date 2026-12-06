@@ -47,9 +47,10 @@ interface Props {
   fit?: FitCheck | null; // the loader shows the must-haves it's matching
   kbCount?: number;
   next?: React.ReactNode; // the "Next: Match report" nudge
+  styleToggle?: React.ReactNode; // résumé style picker beside Generate
 }
 
-export function ResumeStep({ hasResume, resume, run, genError, generateBusy, onGenerate, onCancel, fit, kbCount, next }: Props) {
+export function ResumeStep({ hasResume, resume, run, genError, generateBusy, onGenerate, onCancel, fit, kbCount, next, styleToggle }: Props) {
   const [editing, setEditing] = useState(false);
   const [wrap, setWrap] = useState(true);
   const [draft, setDraft] = useState<string | null>(null);
@@ -130,6 +131,7 @@ export function ResumeStep({ hasResume, resume, run, genError, generateBusy, onG
             <li><CheckIcon size={14} /> The KB entries it used, listed above the sheet</li>
             <li><CheckIcon size={14} /> A LaTeX editor with live preview, if you want to tweak it</li>
           </ul>
+          {styleToggle}
           <div className="preview-card__actions">
             <button className="btn btn--ink btn--lg" onClick={onGenerate} disabled={generateBusy}>
               <SparkIcon /> Generate résumé

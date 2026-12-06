@@ -16,6 +16,7 @@ from models.schemas import FitCheckRequest, FitCheckSaved, KBGenerateRequest, KB
 from services.ai_service import (
     AIServiceError,
     fix_document_error,
+    generate_ba_from_kb,
     generate_from_kb,
     shorten_to_one_page,
 )
@@ -144,7 +145,10 @@ async def _run_pipeline(request: KBGenerateRequest, db: AsyncSession) -> KBGener
 
     # ── AI generation ────────────────────────────────────────────────────────
     try:
-        latex, model = await generate_from_kb(kb_text, request.job_description)
+        if request.role_mode == "ba":
+            latex, model = await generate_ba_from_kb(kb_text, request.job_description)
+        else:
+            latex, model = await generate_from_kb(kb_text, request.job_description)
     except AIServiceError as e:
         logger.error(f"AI service error during KB generation: {e}")
         return KBGenerateResponse(success=False, ai_error=str(e))

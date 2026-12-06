@@ -56,6 +56,11 @@ POST /api/generate-from-kb {job_description}
 one-page rules; `kb_resume_template.tex` is the exact preamble/macros plus a placeholder body layout
 (placeholders, not real content, so the model can't copy facts that aren't in the KB).
 
+**BA résumé mode** (optional): `role_mode: "ba"` on the generate request makes the router call
+`generate_ba_from_kb()`, which sends `kb_generate_system.txt` + `kb_generate_ba_addendum.txt` (analyst framing,
+same facts). Omitted / `"default"` = the unchanged `generate_from_kb()` call; `tests/test_ba_mode.py` pins a hash
+of the default prompt so it can't drift by accident. The frontend sends `role_mode` only when it is `"ba"`.
+
 **Traceability**: the model writes `% kb-ids: exp-x, proj-y` as line 1 of the LaTeX — the KB entries
 it used. `extract_kb_ids()` parses it; history keeps it because it lives inside the stored LaTeX.
 

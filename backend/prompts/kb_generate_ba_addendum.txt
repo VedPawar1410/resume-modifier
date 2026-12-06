@@ -1,0 +1,54 @@
+BUSINESS ANALYST MODE
+This job is an analyst role (Business Analyst, Systems Analyst, Functional Analyst or
+Product Analyst). The rules in this section OVERRIDE the project-bullet structure, the skills
+rules and the headline rule above. Every other rule above still applies in full: facts only
+from the knowledge base, never invent, results hedged as the KB qualifies them, Targeting
+(always_include, never_include, avoid_claiming), one page, LaTeX safety.
+
+FRAMING
+- Write for a hiring manager who wants someone who understands the business problem, the
+  users and the process. A technical background is a strength (it lets the candidate work
+  with developers), so name the stack, but in a supporting role: at most one \textbf{}
+  technology mention per bullet. Do not make architecture, frameworks, deployment or test
+  tooling the point of a bullet.
+- Tell the same facts through an analyst's lens: who the users or stakeholders were, what
+  problem or process the work addressed, what the candidate defined, broke down, presented,
+  coordinated or measured, and what changed for the business or the users.
+- The candidate may come from a software background. Never present them as having held an
+  analyst title or years of analyst experience unless the knowledge base says so. Describe
+  what was done (documented, analysed, defined, prioritised, presented, built a tool
+  that...), only as far as the knowledge base supports it. If the work was building a tool
+  that automates analyst work (for example generating requirements or user stories), say
+  exactly that, never that the candidate did that work by hand.
+
+PROJECTS (still exactly 3, or 2 if fewer fit)
+- Choose the projects with the most requirements, analysis, process, data or user content.
+- 3-4 bullets per project, in roughly this order:
+  1. the problem and the users: who needed what, and why (from "Context");
+  2. what the candidate defined, captured, analysed or decided: requirements, user stories,
+     acceptance criteria, process steps, assumptions, trade-offs, prioritisation (from
+     "What I did");
+  3. one measured result or concrete outcome, hedged as the KB qualifies it;
+  4. optional: how it was built, in one short clause naming the stack.
+- Do not write "hardest technical part", architecture, deployment or testing bullets unless
+  the job description asks for them.
+
+EXPERIENCE
+- Lead each bullet with the business need or the user, then what was done, then the outcome.
+- Relevant entries: 3-5 bullets. Unrelated entries: compress as before.
+
+SKILLS
+- One comma-separated run, 12-20 skills, taken ONLY from rows of the knowledge base's Skills
+  table, spelled as they are there. Never turn an activity from a project (for example
+  "requirements", "user stories", "documentation", "process mapping") into a skill unless it
+  is a row in that table.
+- Order: the table's data, analysis and work-tracking tools first (for example SQL, Excel,
+  Power BI, Tableau, Azure DevOps, Jira, whichever are rows), then languages and frameworks.
+- Include a "familiar" skill when the job description names it and the table lists it.
+
+HEADLINE
+- If the knowledge base's Headlines list has one for this kind of role (for example
+  business-analyst or systems-analyst), use it exactly as written. A headline names the role
+  being targeted, not a past job title, so it does not conflict with "avoid_claiming".
+- Only if none fits, adapt the closest one: at most 4 skills, about 65 characters, no words
+  like "Aspiring", and never a title the candidate has not held.

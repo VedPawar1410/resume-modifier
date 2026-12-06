@@ -1,6 +1,6 @@
 from datetime import datetime
 from pydantic import BaseModel, field_validator
-from typing import Optional
+from typing import Literal, Optional
 
 from services.fit_service import FitCheck
 
@@ -89,6 +89,8 @@ class KBGenerateRequest(BaseModel):
     fit_check: Optional[FitCheck] = None
     # Fill this existing job (made by the fit check) instead of creating a new record.
     record_id: Optional[int] = None
+    # Résumé style: "ba" adds analyst framing; "default" (or omitted) is the unchanged path.
+    role_mode: Literal["default", "ba"] = "default"
 
     @field_validator("job_description")
     @classmethod

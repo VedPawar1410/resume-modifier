@@ -212,3 +212,6 @@ export interface QASimilar {
   answer: QAAnswer;
   score: number;
 }
+
+// Résumé style for POST /api/generate-from-kb. "default" is never sent (the body stays as before).
+export type RoleMode = "default" | "ba";

@@ -353,3 +353,7 @@
 .match__error { margin-bottom: 16px; }
 .confirm-inline { display: inline-flex; align-items: center; gap: 8px; }
 .confirm-inline .small { color: var(--ink-2); white-space: nowrap; }
+
+/* Résumé style picker beside the Generate buttons */
+.role-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.role-mode__label { margin: 0; }
