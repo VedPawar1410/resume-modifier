@@ -16,6 +16,7 @@ import type {
   QAAnswer,
   QARequest,
   QASimilar,
+  RoleMode,
   QAState,
   SaveLatexResponse,
 } from "../types";
@@ -92,9 +93,14 @@ export const resumeApi = {
     fit_check: FitCheck | null,
     record_id: number | null,
     signal?: AbortSignal,
+    role_mode: RoleMode = "default", // sent only when "ba", so the default body is unchanged
   ): Promise<GenerateResponse> =>
     api
-      .post<GenerateResponse>("/api/generate-from-kb", { job_description, fit_check, record_id }, { signal })
+      .post<GenerateResponse>(
+        "/api/generate-from-kb",
+        { job_description, fit_check, record_id, ...(role_mode === "ba" ? { role_mode } : {}) },
+        { signal },
+      )
       .then((r) => r.data),
 
   // Apply / maybe / skip before generating: free providers, a few seconds. Saved as a job

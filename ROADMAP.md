@@ -307,6 +307,9 @@ consistency pass pushed. Only the "Later" ideas above remain, unscheduled.
 7. [ ] **Skill-gap insights page** — phases 2–3 of the idea doc (top missing skills, trends, role types).
 8. [ ] **LaTeX auto-formatting** — normalise spacing so every résumé has the same rhythm.
 9. [ ] **Scale hosting** when traffic needs it (more replicas / a bigger plan) — decide at that point.
+10. [x] **BA résumé mode** (2026-12-06, branch `feat/ba-mode`) — optional "Résumé style: Standard | Business
+       analyst" beside each Generate button: same KB facts framed for analyst roles (prompt addendum, additive);
+       the default path is byte-identical (hash test). Later: per-entry "Analyst angle" points in the KB.
 
 ---
 

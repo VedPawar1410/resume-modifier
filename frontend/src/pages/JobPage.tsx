@@ -16,7 +16,8 @@ import { useJobResume } from "../hooks/useJobResume";
 import type { JobsApi } from "../hooks/useJobs";
 import type { Step } from "../hooks/useRoute";
 import { STEPS, jobPath, navigate } from "../hooks/useRoute";
-import type { JobDetail, JobStatus } from "../types";
+import { RoleModeToggle } from "../components/RoleModeToggle";
+import type { JobDetail, JobStatus, RoleMode } from "../types";
 import { JOB_STATUSES } from "../types";
 import { splitLabel, statusLabel } from "../utils/jobs";
 import { toast } from "../utils/toast";
@@ -107,6 +108,12 @@ export function JobPage({ id, step, jobsApi, generation, version, kbCount }: Pro
   // Counts that change while you're here (a report saved, a draft written) — the job's own
   // counts are the starting point.
   const [live, setLive] = useState<{ match?: boolean; outreach?: number; qa?: number }>({});
+  // Résumé style, remembered only for the job it was picked on: opening another job shows Standard.
+  const [modePick, setModePick] = useState<{ id: number; mode: RoleMode } | null>(null);
+  const roleMode: RoleMode = modePick?.id === id ? modePick.mode : "default";
+  const styleToggle = (
+    <RoleModeToggle value={roleMode} onChange={(mode) => setModePick({ id, mode })} disabled={generation.running !== null} />
+  );
 
   // 1–5 jump between steps (not while typing, and not with a modifier — ⌘1 is the browser's).
   useEffect(() => {
@@ -138,7 +145,7 @@ export function JobPage({ id, step, jobsApi, generation, version, kbCount }: Pro
   const generate = () => {
     generation.clearError();
     navigate(jobPath(id, "resume"));
-    void generation.start(current.job_description ?? "", current.fit_check ?? null, id);
+    void generation.start(current.job_description ?? "", current.fit_check ?? null, id, roleMode);
   };
 
   const recheck = async () => {
@@ -286,6 +293,7 @@ export function JobPage({ id, step, jobsApi, generation, version, kbCount }: Pro
                 onCheck={recheck}
                 onGenerate={generate}
                 onOpenResume={() => navigate(jobPath(id, "resume"), { replace: true })}
+                styleToggle={styleToggle}
               />
             </div>
           )}
@@ -300,6 +308,7 @@ export function JobPage({ id, step, jobsApi, generation, version, kbCount }: Pro
               onCancel={generation.cancel}
               fit={current.fit_check ?? null}
               kbCount={kbCount}
+              styleToggle={styleToggle}
               next={nudge("resume")}
             />
           )}

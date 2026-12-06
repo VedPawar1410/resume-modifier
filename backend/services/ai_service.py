@@ -30,6 +30,8 @@ OUTREACH_SYSTEM = _load_prompt("outreach_system.txt")
 PROFILE_PARSE_SYSTEM = _load_prompt("profile_parse_system.txt")
 FIT_CHECK_SYSTEM = _load_prompt("fit_check_system.txt")
 QA_SYSTEM = _load_prompt("qa_system.txt")
+# Optional analyst framing, appended to KB_GENERATE_SYSTEM only when a request asks for it.
+KB_GENERATE_BA_ADDENDUM = _load_prompt("kb_generate_ba_addendum.txt")
 
 GROQ_MODEL       = "openai/gpt-oss-120b"
 OPENROUTER_MODEL = "deepseek/deepseek-r1-0528-qwen3-8b:free"
@@ -213,6 +215,27 @@ Output the complete LaTeX document, starting with the % kb-ids line."""
 
     return await call_ai(KB_GENERATE_SYSTEM, user_message, temperature=0.3)
 
+
+
+async def generate_ba_from_kb(kb_text: str, job_description: str) -> tuple[str, str]:
+    """
+    Same as generate_from_kb, framed for an analyst role: the base prompt plus the BA addendum.
+    Kept as a separate function (a small duplicate on purpose) so generate_from_kb — the
+    default path — stays untouched.
+    """
+    user_message = f"""LATEX TEMPLATE (copy the preamble verbatim; follow the body layout):
+{KB_RESUME_TEMPLATE}
+
+KNOWLEDGE BASE (the only source of facts about the candidate):
+{kb_text}
+
+JOB DESCRIPTION:
+{job_description}
+
+Output the complete LaTeX document, starting with the % kb-ids line."""
+
+    system = KB_GENERATE_SYSTEM + "\n\n" + KB_GENERATE_BA_ADDENDUM
+    return await call_ai(system, user_message, temperature=0.3)
 
 async def shorten_to_one_page(latex: str, page_count: int) -> tuple[str, str]:
     """Trim a resume that compiled to more than one page, without changing any facts."""
