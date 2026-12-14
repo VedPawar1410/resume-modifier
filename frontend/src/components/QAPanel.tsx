@@ -288,7 +288,8 @@ export function QAPanel({ recordId, onClose, onCount }: Props) {
               <section className="workspace__results" aria-label="Answers">
                 <h3 className="outreach__h"><span>02 ·</span> Answers {answers.length > 0 && <span>· {answers.length}</span>}</h3>
                 {answers.length === 0 ? (
-                  <div className="example">
+                  // The example card looks like a half-written answer, so it hides while an error shows.
+                  !error && <div className="example">
                     <p className="example__note">Your answers appear here, newest first — with a word count against the limit, ready to copy.</p>
                     <div className="outreach__draft example__card" aria-hidden="true">
                       <div className="outreach__draft-head">

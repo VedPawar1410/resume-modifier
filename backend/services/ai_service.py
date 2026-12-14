@@ -5,6 +5,7 @@ All three providers expose OpenAI-compatible endpoints, so the openai SDK talks 
 one of them — only the base_url, key and model name change.
 """
 
+import asyncio
 import logging
 import re
 from pathlib import Path
@@ -75,6 +76,11 @@ def _providers() -> list[Provider]:
         # Google's OpenAI-compatible endpoint, so the same SDK works with no new dependency.
         Provider("Gemini", s.gemini_api_key, "https://generativelanguage.googleapis.com/v1beta/openai/",
                  s.gemini_model, 8192, True, accepts_reasoning_effort=True),
+        # A last free resort for Q&A: a smaller Gemini model with its own rate bucket and, in
+        # practice, its own capacity — a 503 "overloaded" on flash rarely hits lite at once.
+        # Reuses the profile-parse model setting (same lite model) rather than adding an env var.
+        Provider("GeminiLite", s.gemini_api_key, "https://generativelanguage.googleapis.com/v1beta/openai/",
+                 s.profile_gemini_model, 8192, True, accepts_reasoning_effort=True),
         Provider("OpenRouter", s.openrouter_api_key, "https://openrouter.ai/api/v1", OPENROUTER_MODEL, 4096, True, {
             "HTTP-Referer": "https://github.com/VedPawar1410/resume-modifier",
             "X-Title": "Resume Modifier",
@@ -82,10 +88,33 @@ def _providers() -> list[Provider]:
     ]
 
 
+# A quick second try: only for errors that a few seconds fix (overloaded / tiny rate-limit wait).
+QUICK_RETRY_STATUSES = {500, 502, 503, 504}
+QUICK_RETRY_MAX_WAIT = 3.0  # seconds; a longer retry-after means "this minute is gone" → next provider
+QUICK_RETRY_DEFAULT_WAIT = 1.5
+
+
+def _quick_retry_wait(e: Exception) -> float | None:
+    """Seconds to wait before one more try at the same provider, or None to move on."""
+    if not isinstance(e, APIStatusError):
+        return None
+    if e.status_code in QUICK_RETRY_STATUSES:
+        return QUICK_RETRY_DEFAULT_WAIT
+    if e.status_code == 429:
+        try:
+            wait = float(e.response.headers.get("retry-after", ""))
+        except ValueError:
+            return None
+        return wait if wait <= QUICK_RETRY_MAX_WAIT else None
+    return None
+
+
 def _describe_error(e: Exception) -> str:
     if isinstance(e, APIStatusError):
         if e.status_code == 429:
             return f"rate limit hit (retry-after: {e.response.headers.get('retry-after', 'unknown')}s)"
+        if e.status_code == 503:
+            return "overloaded (503)"  # Google's wording for "too busy right now"; the SDK's adds nothing
         return f"API error {e.status_code}: {e.message}"
     return str(e)
 
@@ -100,6 +129,7 @@ async def call_ai(
     models: dict[str, str] | None = None,
     max_retries: int | None = None,
     caps: dict[str, int] | None = None,
+    quick_retry: bool = False,
 ) -> tuple[str, str]:
     """
     Try each configured provider named in `order` (default Claude → Groq → OpenRouter).
@@ -109,6 +139,8 @@ async def call_ai(
     `caps` sets an output cap per provider ({"Gemini": 4096}), overriding `max_tokens` for it.
     `max_retries=0` turns off the SDK's own retry, which waits out a 429 (up to ~40 s on Groq)
     instead of moving on to the next provider.
+    `quick_retry=True` gives each provider one more try after a 5xx (overloaded) or a 429 whose
+    retry-after is ≤ 3 s, waiting at most 3 s — bounded, and the sleep is cancellable.
     Returns (response text, model that produced it).
     Raises AIServiceError if every configured provider fails.
     """
@@ -132,45 +164,69 @@ async def call_ai(
         cap = min(p.max_tokens, max_tokens) if max_tokens else p.max_tokens
         if caps and p.name in caps:
             cap = min(p.max_tokens, caps[p.name])
-        try:
-            # Streamed so a cancel can stop generation: if the user cancels, this coroutine is
-            # cancelled, the `async with` closes the connection, and the provider stops writing
-            # (output tokens after that point aren't billed).
-            stream = await client.chat.completions.create(
-                model=p.model,
-                messages=messages,
-                max_tokens=cap,
-                stream=True,
-                stream_options={"include_usage": True},  # final chunk carries token counts
-                **extra,
-            )
-            parts: list[str] = []
-            finish_reason = None
-            async with stream:
-                async for chunk in stream:
-                    if chunk.usage:
-                        _log_usage(p.model, chunk.usage)
-                    if not chunk.choices:
-                        continue
-                    choice = chunk.choices[0]
-                    if choice.delta and choice.delta.content:
-                        parts.append(choice.delta.content)
-                    if choice.finish_reason:
-                        finish_reason = choice.finish_reason
-            if finish_reason == "length":
-                # A cut-off resume is broken LaTeX — treat it as a failure, not a result.
-                raise AIServiceError(f"output cut off at max_tokens={cap}")
-            return _strip_code_fences("".join(parts).strip()), p.model
-        # Catches provider errors only. A cancel raises CancelledError, which is not an
-        # Exception, so it skips this and doesn't fall through to the next provider.
-        except Exception as e:
-            logger.warning(f"{p.name} failed: {_describe_error(e)}")
-            errors.append(f"{p.name}: {_describe_error(e)}")
+        for attempt in range(2):
+            try:
+                # Streamed so a cancel can stop generation: if the user cancels, this coroutine is
+                # cancelled, the `async with` closes the connection, and the provider stops writing
+                # (output tokens after that point aren't billed).
+                stream = await client.chat.completions.create(
+                    model=p.model,
+                    messages=messages,
+                    max_tokens=cap,
+                    stream=True,
+                    stream_options={"include_usage": True},  # final chunk carries token counts
+                    **extra,
+                )
+                parts: list[str] = []
+                finish_reason = None
+                async with stream:
+                    async for chunk in stream:
+                        if chunk.usage:
+                            _log_usage(p.model, chunk.usage)
+                        if not chunk.choices:
+                            continue
+                        choice = chunk.choices[0]
+                        if choice.delta and choice.delta.content:
+                            parts.append(choice.delta.content)
+                        if choice.finish_reason:
+                            finish_reason = choice.finish_reason
+                if finish_reason == "length":
+                    # A cut-off resume is broken LaTeX — treat it as a failure, not a result.
+                    raise AIServiceError(f"output cut off at max_tokens={cap}")
+                return _strip_code_fences("".join(parts).strip()), p.model
+            # Catches provider errors only. A cancel raises CancelledError, which is not an
+            # Exception, so it skips this and doesn't fall through to the next provider.
+            except Exception as e:
+                wait = _quick_retry_wait(e) if quick_retry and attempt == 0 else None
+                if wait is not None:
+                    logger.warning(f"{p.name} failed ({_describe_error(e)}), retrying in {wait:.1f}s")
+                    await asyncio.sleep(wait)  # a cancel interrupts this like any await
+                    continue
+                logger.warning(f"{p.name} failed: {_describe_error(e)}")
+                errors.append(f"{p.name}: {_describe_error(e)}")
+                break
 
     if not errors:
         keys = " or ".join(f"{p.name.upper()}_API_KEY" for p in chain)
         raise AIServiceError(f"No AI provider configured — set {keys} in .env")
     raise AIServiceError("All AI providers failed.\n" + "\n".join(errors))
+
+
+def friendly_free_error(e: AIServiceError) -> str:
+    """
+    A one-line reason for a failed free-provider call, then the raw provider lines for reference.
+    "All AI providers failed. / Gemini: API error 503…" tells Ved nothing he can act on.
+    """
+    raw = str(e)
+    reasons = []
+    if "overloaded" in raw or "API error 5" in raw:
+        reasons.append("Gemini is overloaded" if "Gemini" in raw else "a provider is overloaded")
+    if "rate limit" in raw:
+        reasons.append("Groq's per-minute limit is used up" if "Groq" in raw else "a rate limit was hit")
+    head = " and ".join(reasons) if reasons else "The free AI providers failed"
+    head = head[0].upper() + head[1:]
+    detail = raw.removeprefix("All AI providers failed.").strip()
+    return f"{head} — try again in a minute.\n{detail}".strip()
 
 
 # $ per million tokens: (input, output) up to the long-prompt threshold, then (input, output) above it.
@@ -345,6 +401,7 @@ Output the JSON object only."""
         FIT_CHECK_SYSTEM, user_message, temperature=0.1,
         order=("Groq", "Gemini"), max_tokens=1536, reasoning_effort="low",
         max_retries=0,  # Ved is waiting on the screen: a Groq 429 goes straight to Gemini
+        quick_retry=True,  # …unless it says "retry in ≤3 s"; a Gemini 503 gets one more try
     )
 
 
@@ -371,9 +428,12 @@ async def qa_answer(user_message: str) -> tuple[str, str]:
     logger.info(f"Q&A prompt ≈ {prompt_tokens} tokens → {'Groq' if fits_groq else 'Gemini'} first")
     return await call_ai(
         QA_SYSTEM, user_message, temperature=0.4,
-        order=("Groq", "Gemini") if fits_groq else ("Gemini", "Groq"),
+        # GeminiLite is the last resort: its own rate bucket, so a flash overload rarely hits it too.
+        order=("Groq", "Gemini", "GeminiLite") if fits_groq else ("Gemini", "Groq", "GeminiLite"),
         max_tokens=QA_MAX_TOKENS, reasoning_effort="low",
         # Gemini's hidden thinking counts as output and it has no 8K/min squeeze, so it gets room.
-        caps={"Gemini": 4096},
-        max_retries=0,  # Ved is waiting: a 429 moves straight to the other provider
+        caps={"Gemini": 4096, "GeminiLite": 4096},
+        # The SDK's own retry waits out a long 429 (~40 s); ours retries once, only for short waits.
+        max_retries=0,
+        quick_retry=True,
     )

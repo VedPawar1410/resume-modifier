@@ -371,7 +371,15 @@ async def answer_question(req: QARequest, kb_text: str, job_description: str, la
     extra, last_error, result = "", "", None
     for _attempt in range(2):
         message = build_message(req, kind, kb_text, job_description, latex, picked, entries, extra)
-        text, model = await qa_answer(message)
+        try:
+            text, model = await qa_answer(message)
+        except AIServiceError:
+            if result is None:
+                raise
+            # The "shorten it" rewrite failed (providers busy) — keep the first answer; the
+            # over-limit warning below tells Ved to trim it, which beats losing it to an error.
+            logger.warning("Q&A rewrite call failed; keeping the over-limit first answer")
+            break
         try:
             ai = _AIAnswer.model_validate(_parse(text))
         except (json.JSONDecodeError, ValidationError, AttributeError) as e:

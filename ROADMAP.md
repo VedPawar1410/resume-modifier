@@ -380,6 +380,11 @@ Quality pass round 1 — full KB (~68K tokens), Claude Haiku 5.5, 2026-11-18:
 - The generating steps advance on typical timings — the backend doesn't stream real progress.
 - Groq's free tier (8K tokens/min) can't take a full-KB prompt, so the fallback can't cover Claude now.
 - Haiku 5.5 rejects `temperature` and spends hidden thinking tokens (output cap 32K) — see `CLAUDE.md`.
+- **Fixed 2026-12-14 — Q&A "All AI providers failed" (Gemini 503 + Groq 429).** Each free provider got
+  one try with no wait. Now Q&A and fit check retry once on a 5xx or a ≤3 s retry-after
+  (`call_ai(quick_retry=True)`), Q&A falls back to `gemini-3.5-flash-lite` last, a failed "shorten
+  it" rewrite keeps the over-limit first answer, the error reads in plain words, and the example
+  card hides under an error. Still free-only. Worst-case wait before an error: ~3–5 s.
 
 ## 🧭 Decisions log
 

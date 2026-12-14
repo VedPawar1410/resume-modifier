@@ -19,7 +19,7 @@ from models.schemas import (
     SaveLatexRequest,
     SaveLatexResponse,
 )
-from services.ai_service import AIServiceError
+from services.ai_service import AIServiceError, friendly_free_error
 from services.kb_service import KBNotFoundError, extract_title, load_kb
 from services.latex_service import compile_latex
 from services.match_service import MatchReport, build_match_report
@@ -416,7 +416,7 @@ async def create_qa(record_id: int, req: QARequest, db: AsyncSession = Depends(g
     except AIServiceError as e:
         raise HTTPException(
             status_code=502,
-            detail=f"The free AI providers are busy or failed — try again in a minute.\n{e}",
+            detail=friendly_free_error(e),
         )
     answers = load_answers(record.qa)
     if req.replace_id and any(a.id == req.replace_id for a in answers):
